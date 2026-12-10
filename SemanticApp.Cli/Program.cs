@@ -1,25 +1,16 @@
 ﻿using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Configuration;
-using OpenAI;
 
-IConfiguration configuration = new ConfigurationBuilder()
-    .AddUserSecrets<Program>()
-    .Build();
+var setup = ChatSetup.Create();
+using IChatClient chatClient = setup.ChatClient;
+ChatOptions chatOptions = setup.ChatOptions;
 
-string apiKey = configuration["OpenAIKey"]
-    ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY")
-    ?? throw new InvalidOperationException(
-        "Set OpenAIKey with user-secrets or provide the OPENAI_API_KEY environment variable.");
-
-string model = configuration["ModelName"]
-    ?? Environment.GetEnvironmentVariable("OPENAI_MODEL")
-    ?? "gpt-4.1-mini";
-
-using IChatClient chatClient = new OpenAIClient(apiKey)
-    .GetChatClient(model)
-    .AsIChatClient();
-
-List<ChatMessage> conversationHistory = [];
+List<ChatMessage> conversationHistory =
+[
+    new ChatMessage(ChatRole.System, """
+        When asked for a complete time zone report, call all three available time zone tools
+        for the requested time zone before answering. Use the results in your answer.
+        """)
+];
 
 while (true)
 {
@@ -27,7 +18,7 @@ while (true)
     string? prompt = Console.ReadLine();
 
     conversationHistory.Add(new ChatMessage(ChatRole.User, prompt));
-    ChatResponse response = await chatClient.GetResponseAsync(conversationHistory);
+    ChatResponse response = await chatClient.GetResponseAsync(conversationHistory, chatOptions);
 
     var conversation = response.Messages.ToList();
     conversationHistory.AddRange(conversation);
