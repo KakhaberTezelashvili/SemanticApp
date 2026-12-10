@@ -1,6 +1,15 @@
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using OpenAI;
+
+// Caching saves an answer and reuses it when the exact same request comes again, which
+// avoids wasting tokens.
+
+// 1. For conversations: not very useful, because the history grows and every request is different.
+// 2. One-time user inputs that repeat (like translating labels): very useful, saving time and money.
 
 internal static class ChatSetup
 {
@@ -21,6 +30,7 @@ internal static class ChatSetup
 
         IChatClient chatClient = new ChatClientBuilder(
                 new OpenAIClient(apiKey).GetChatClient(model).AsIChatClient())
+            .UseDistributedCache(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())))
             .UseFunctionInvocation(configure: x => x.MaximumIterationsPerRequest = 3)
             .Build();
 
