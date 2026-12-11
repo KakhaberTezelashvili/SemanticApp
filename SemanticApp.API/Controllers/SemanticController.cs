@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.AI;
 
 namespace SemanticApp.API.Controllers;
 
@@ -6,9 +7,23 @@ namespace SemanticApp.API.Controllers;
 [Route("[controller]")]
 public class SemanticController : ControllerBase
 {
-    [HttpGet]
-    public IActionResult Get()
+    private readonly IChatClient _chatClient;
+
+    public SemanticController(IChatClient chatClient)
     {
-        return Ok("All Good !!!");
+        _chatClient = chatClient;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Get([FromQuery] string prompt)
+    {
+        //var options = new ChatOptions
+        //{
+        //    Tools = [AIFunctionFactory.Create(_semanticService.GetSemanticResponse)]
+        //};
+
+        var response = await _chatClient.GetResponseAsync(prompt);
+
+        return Ok($"Response: {response.Text}, Input Tokens: {response.Usage.InputTokenCount}, Output Tokens: {response.Usage.OutputTokenCount}");
     }
 }
