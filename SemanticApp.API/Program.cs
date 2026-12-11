@@ -11,7 +11,9 @@ builder.Services.AddDistributedMemoryCache();
 // Adds Singleton IChatClient to the DI container
 // UseDistributedCache() - pulls cache provider from DI container
 // UseFunctionInvocation() - enables function calling support, pulls logger from DI container
+//UseLogging - enables logging support, pulls logger from DI container
 builder.Services.AddChatClient(new OpenAIClient(apiKey).GetChatClient(modelName).AsIChatClient())
+    .UseLogging()
     .UseFunctionInvocation()
     .UseDistributedCache();
 
