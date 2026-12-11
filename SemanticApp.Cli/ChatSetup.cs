@@ -1,8 +1,6 @@
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using OpenAI;
 
 internal static class ChatSetup
@@ -16,9 +14,14 @@ internal static class ChatSetup
         string apiKey = configuration["OpenAIKey"]!;
         string model = configuration["ModelName"]!;
 
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder
+            .AddConsole()
+            .SetMinimumLevel(LogLevel.Debug));
+
         IChatClient chatClient = new ChatClientBuilder(
                 new OpenAIClient(apiKey).GetChatClient(model).AsIChatClient())
-            .UseFunctionInvocation(configure: x => x.MaximumIterationsPerRequest = 3)
+            .UseFunctionInvocation()
+            .UseLogging(loggerFactory)
             .Build();
 
         ChatOptions chatOptions = new()
