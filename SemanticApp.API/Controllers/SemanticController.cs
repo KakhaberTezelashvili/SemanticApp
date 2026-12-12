@@ -24,6 +24,8 @@ public class SemanticController : ControllerBase
 
         var options = new ChatOptions
         {
+            // This is additional instruction
+            Instructions = "You are a helpful assistant that can answer questions and provide information.",
             Tools = [TimeTool.CreateGetCurrentTimeTool()]
         };
 
