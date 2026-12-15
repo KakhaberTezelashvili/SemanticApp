@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="Agents.CLI/Agents.CLI.csproj" Id="ac3ac460-e577-4493-ac83-976a74f6fc3d" />
   <Project Path="SemanticApp.API/SemanticApp.API.csproj" Id="213b6967-0e07-4e93-b906-b8b1840cabe4" />
 </Solution>
