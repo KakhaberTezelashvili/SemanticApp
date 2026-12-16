@@ -10,7 +10,7 @@ var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
 var provider = new OpenAIClient(apiKey);
 var chatClient = provider.GetChatClient(model).AsIChatClient();
 
-var skillsProvider = new AgentSkillsProvider(Path.Combine(AppContext.BaseDirectory, "Skills"));
+var skillProvider = new AgentSkillsProvider(skillPath: Path.Combine(AppContext.BaseDirectory, "Skills"));
 
 var alfredo = new ChatClientAgent(
     chatClient: chatClient,
@@ -19,15 +19,12 @@ var alfredo = new ChatClientAgent(
         Name = "Alfredo",
         ChatHistoryProvider = new InMemoryChatHistoryProvider(),
         Description = "You are a helpful agent that can answer questions and provide information.",
-        AIContextProviders = [skillsProvider],
+        AIContextProviders = [skillProvider],
 
         ChatOptions = new ChatOptions()
         {
             Instructions = "You are helpful Agent",
-            Tools = [
-                AIFunctionFactory.Create(AgentTools.GetCurrentTime),
-                AIFunctionFactory.Create(AgentTools.GetWeather)
-            ]
+            Tools = [AIFunctionFactory.Create(AgentTools.GetCurrentTime)]
         }
     });
 
@@ -41,42 +38,37 @@ while (true)
 
     var response = await alfredo.RunAsync(userPrompt, session);
 
-    // Check if response contains approval request
+    // check if response contains any tool approval requests
     var approvalRequests = response.Messages
         .SelectMany(m => m.Contents)
         .OfType<ToolApprovalRequestContent>()
         .ToList();
 
-    // we can have multiple approval requests,
-    // so we need ask user for approval one by one
     while (approvalRequests.Any())
     {
-        var approvalResults = new List<AIContent>();
+        // contains tool approval results
+        var toolApprovalResults = new List<AIContent>();
 
         foreach (var approvalRequest in approvalRequests)
         {
-            Console.WriteLine("\nTool call requires approval:");
+            var functionCall = approvalRequest.ToolCall as FunctionCallContent;
 
-            if (approvalRequest.ToolCall is FunctionCallContent functionCall)
-            {
-                Console.WriteLine($"  Tool: {functionCall.Name}");
-                Console.WriteLine("   Arguments: " + JsonSerializer.Serialize(functionCall.Arguments));
-            }
-            else
-            {
-                Console.WriteLine($"  Call details: {approvalRequest.ToolCall}");
-            }
+            Console.WriteLine($"Approval required for tool: {functionCall!.Name}");
+            Console.WriteLine($"Arguments: {JsonSerializer.Serialize(functionCall.Arguments)}");
 
             Console.Write("Approve this call? (y/n): ");
-            bool approved = Console.ReadLine()?.Trim().Equals("y", StringComparison.OrdinalIgnoreCase) == true;
 
-            // after need to store each confirmation in memory and send it to agent as additional message
-            approvalResults.Add(approvalRequest.CreateResponse(approved));
+            var approved = Console.ReadLine()?.Trim().Equals("y", StringComparison.OrdinalIgnoreCase) == true;
+            var approvalResponse = approvalRequest.CreateResponse(approved);
+
+            toolApprovalResults.Add(approvalResponse);
         }
 
-        // Send results in a single message and let it  finish it's answer
-        response = await alfredo.RunAsync(new ChatMessage(ChatRole.User, approvalResults), session);
+        // after we have collected all approval responses, send them back to the agent in a single message
+        response = await alfredo.RunAsync(new ChatMessage(ChatRole.User, toolApprovalResults), session);
 
+        // note, our response might potentially generate additional approval requests,
+        // so we need to check again
         approvalRequests = response.Messages
             .SelectMany(m => m.Contents)
             .OfType<ToolApprovalRequestContent>()
