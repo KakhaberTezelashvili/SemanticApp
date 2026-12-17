@@ -6,6 +6,9 @@ using Microsoft.ML.Tokenizers;
 using OpenAI;
 using RAG.CLI;
 
+// TODO: improve pipeline with enrichers
+// TODO: improve pipeline with open telemetry
+
 var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
 var chatModel = "gpt-4o-mini";
 var embeddingModel = "text-embedding-3-small";
@@ -38,15 +41,18 @@ await foreach (var result in pipeline.ProcessAsync(documentsPath, "*.md", Search
     }
 }
 
-var userPrompt = Console.ReadLine();
+var userPrompt = Console.ReadLine()!;
 var promptEmbedding = await embeddingGenerator!.GenerateAsync(userPrompt);
 
-var relevantRecords = new List<string>();
+var candidates = new List<string>();
 
-await foreach (var item in collection.SearchAsync(promptEmbedding, 3))
+// Retrieve more candidates than needed, then rerank them down to the best 3
+await foreach (var item in collection.SearchAsync(promptEmbedding, 10))
 {
-    relevantRecords.Add(item.Record.Text);
+    candidates.Add(item.Record.Text);
 }
+
+var relevantRecords = await RerankCandidatesAsync(chatClient, userPrompt, candidates);
 
 var context = string.Join("\n", relevantRecords);
 
@@ -66,6 +72,32 @@ var response = await chatClient.GetResponseAsync(prompt);
 
 Console.WriteLine(response.Text);
 Console.ReadLine();
+
+static async Task<List<string>> RerankCandidatesAsync(IChatClient chatClient, string userPrompt, List<string> candidates)
+{
+    var numbered = string.Join("\n\n", candidates.Select((text, i) => $"[{i}] {text}"));
+
+    var prompt = $"""
+    Question: {userPrompt}
+
+    Chunks:
+    {numbered}
+
+    Return the numbers of the 3 chunks that best answer the question, best first.
+    """;
+
+    var response = await chatClient.GetResponseAsync<int[]>(prompt);
+    var indices = response.Result;
+
+    var result = indices
+        .Where(index => index >= 0 && index < candidates.Count) // defensive check
+        .Distinct() // normalize in case the model returns duplicates
+        .Take(3)    // normalize in case the model returns more than 3
+        .Select(index => candidates[index])
+        .ToList();
+
+    return result;
+}
 
 static HeaderChunker GetChunker(string chatModel, IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator)
 {
@@ -105,7 +137,7 @@ static MarkdownReader GetReader()
 
     // Calls MCP server to convert a file (PDF, Word, etc.) into Markdown and read
     // NOTE: You need to set up MCP server and provide the URL here
-    var markItDownMcpReader = new MarkItDownMcpReader(new Uri(""));
+    var markItDownMcpReader = new MarkItDownMcpReader(new Uri("http://127.0.0.1:3001"));
 
     // In case we need more customization, we can implement our own reader
     // MyCustomReader : IngestionDocumentReader {}

@@ -4,7 +4,7 @@ using Microsoft.Extensions.VectorData;
 
 namespace RAG.CLI;
 
-public sealed class Writer : IngestionChunkWriter<string>
+public class Writer : IngestionChunkWriter<string>
 {
     private readonly VectorStoreCollection<string, DocumentChunk> _collection;
     private readonly IEmbeddingGenerator<string, Embedding<float>> _embeddingGenerator;
