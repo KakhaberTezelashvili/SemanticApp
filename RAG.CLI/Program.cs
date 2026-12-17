@@ -16,31 +16,27 @@ var vectorStore = new InMemoryVectorStore();
 var collection = vectorStore.GetCollection<string, DocumentChunk>("documents");
 await collection.EnsureCollectionExistsAsync();
 
-// create data, this can be coming from any source, such as a database, file, or API
-var documents = new List<string>
-{
-    "At the fictional company Northstar, employees receive 25 days of paid vacation each year.",
-    "Northstar employees can work remotely up to three days per week with their manager's approval.",
-    "Northstar provides each employee with an annual learning budget of $1,200 for courses and conferences.",
-    "Northstar's standard working hours are 9:00 AM to 5:00 PM, Monday through Friday.",
-    "Northstar employees should report IT security incidents to security@northstar.example immediately.",
-    "Northstar offers 16 weeks of paid parental leave to eligible employees.",
-    "Northstar employees can request new equipment through the IT help desk portal.",
-    "Northstar's headquarters are in Seattle, and its London office opens at 8:30 AM local time."
-};
+var path = Path.Combine(AppContext.BaseDirectory, "Company Documents");
+var pattern = "*.md";
 
-foreach (var document in documents)
-{
-    var embedding = await embeddingGenerator.GenerateAsync(document);
+// The problem here is that we grab the whole 100 page file
+// and embed it as one chunk. We should split it into smaller chunks to get better results.
 
-    var record = new DocumentChunk
+var files = Directory.GetFiles(path, pattern).ToList();
+
+foreach (var file in files)
+{
+    var fileText = File.ReadAllText(file);
+    var embedding = await embeddingGenerator.GenerateAsync(fileText);
+
+    var chunk = new DocumentChunk
     {
         Id = Guid.NewGuid().ToString(),
-        Text = document,
+        Text = fileText,
         Embedding = embedding
     };
 
-    await collection.UpsertAsync(record);
+    await collection.UpsertAsync(chunk);
 }
 
 var userPrompt = Console.ReadLine();
@@ -56,7 +52,7 @@ await foreach (var item in collection.SearchAsync(promptEmbedding, 3))
 var context = string.Join("\n", relevantRecords);
 
 var prompt = $"""
-You are an assistant that answers questions about the fictional company Northstar.
+You are an assistant that answers questions about the company policy.
 Answer the question using only the information in the context below.
 If the context does not contain the answer, say that you don't have enough information instead of guessing.
 
