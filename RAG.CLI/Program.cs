@@ -10,7 +10,7 @@ using RAG.CLI;
 // TODO: improve pipeline with open telemetry
 
 var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-var chatModel = "gpt-4o-mini";
+var chatModel = "gpt-4o";
 var embeddingModel = "text-embedding-3-small";
 
 var provider = new OpenAIClient(apiKey);
@@ -29,9 +29,11 @@ var writer = new Writer(collection, embeddingGenerator);
 
 var enricherOptions = new EnricherOptions(chatClient)
 {
-    // Enrich one chunk per request. With the default batch size (20), the model
-    // sometimes returns fewer results than chunks sent, and the whole batch is dropped.
+    // Send one chunk per request. The default batch size (20) makes the model
+    // return a different number of results than chunks sent, and the batch is dropped.
     BatchSize = 1,
+    // Deterministic output keeps the structured JSON (string arrays) consistent for the enrichers.
+    ChatOptions = new ChatOptions { Temperature = 0 },
     LoggerFactory = LoggerFactory.Create(builder => builder.AddConsole())
 };
 
@@ -42,8 +44,9 @@ using var pipeline = new IngestionPipeline<string>(
 {
     ChunkProcessors =
     {
-        new SummaryEnricher(enricherOptions),
-        new KeywordEnricher(enricherOptions,[])
+        new SummaryEnricher(enricherOptions, maxWordCount: 20),
+
+        //new KeywordEnricher(enricherOptions,[],20)
     }
 };
 
