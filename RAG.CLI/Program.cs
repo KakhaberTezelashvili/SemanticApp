@@ -47,6 +47,8 @@ var promptEmbedding = await embeddingGenerator!.GenerateAsync(userPrompt);
 var candidates = new List<string>();
 
 // Retrieve more candidates than needed, then rerank them down to the best 3
+// Vector search uses similarity check
+// Re-ranking uses relevance to the question
 await foreach (var item in collection.SearchAsync(promptEmbedding, 10))
 {
     candidates.Add(item.Record.Text);
@@ -75,13 +77,13 @@ Console.ReadLine();
 
 static async Task<List<string>> RerankCandidatesAsync(IChatClient chatClient, string userPrompt, List<string> candidates)
 {
-    var numbered = string.Join("\n\n", candidates.Select((text, i) => $"[{i}] {text}"));
+    var numberedCandidates = string.Join("\n\n", candidates.Select((text, i) => $"[{i}] {text}"));
 
     var prompt = $"""
     Question: {userPrompt}
 
     Chunks:
-    {numbered}
+    {numberedCandidates}
 
     Return the numbers of the 3 chunks that best answer the question, best first.
     """;
