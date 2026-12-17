@@ -20,16 +20,7 @@ public class SemanticController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string prompt)
     {
-        _logger.LogInformation("This log will also appear in Aspire");
-
-        var options = new ChatOptions
-        {
-            // This is additional instruction
-            Instructions = "You are a helpful assistant that can answer questions and provide information.",
-            Tools = [TimeTool.CreateGetCurrentTimeTool()]
-        };
-
-        var response = await _chatClient.GetResponseAsync(prompt, options);
+        var response = await _chatClient.GetResponseAsync(prompt);
 
         return Ok($"Response: {response.Text}, Input Tokens: {response.Usage!.InputTokenCount}, Output Tokens: {response.Usage.OutputTokenCount}");
     }
