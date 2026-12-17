@@ -30,12 +30,6 @@ public class Writer : IngestionChunkWriter<string>
                 {
                     chunkText += $"\nSummary: {summary}";
                 }
-
-                // Append chunk keywords
-                if (chunk.Metadata.TryGetValue("keywords", out var value) && value is IEnumerable<string> keywords)
-                {
-                    chunkText += $"\nKeywords: {string.Join(", ", keywords)}";
-                }
             }
 
             // generate embedding from the enriched chunk
