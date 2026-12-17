@@ -2,11 +2,11 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DataIngestion;
 using Microsoft.Extensions.DataIngestion.Chunkers;
+using Microsoft.Extensions.Logging;
 using Microsoft.ML.Tokenizers;
 using OpenAI;
 using RAG.CLI;
 
-// TODO: improve pipeline with enrichers
 // TODO: improve pipeline with open telemetry
 
 var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
@@ -27,10 +27,25 @@ var reader = GetReader();
 var chunker = GetChunker(chatModel, embeddingGenerator);
 var writer = new Writer(collection, embeddingGenerator);
 
+var enricherOptions = new EnricherOptions(chatClient)
+{
+    // Enrich one chunk per request. With the default batch size (20), the model
+    // sometimes returns fewer results than chunks sent, and the whole batch is dropped.
+    BatchSize = 1,
+    LoggerFactory = LoggerFactory.Create(builder => builder.AddConsole())
+};
+
 using var pipeline = new IngestionPipeline<string>(
     reader: reader,
     chunker: chunker,
-    writer: writer);
+    writer: writer)
+{
+    ChunkProcessors =
+    {
+        new SummaryEnricher(enricherOptions),
+        new KeywordEnricher(enricherOptions,[])
+    }
+};
 
 var documentsPath = new DirectoryInfo(Path.Combine(AppContext.BaseDirectory, "Company Documents"));
 await foreach (var result in pipeline.ProcessAsync(documentsPath, "*.md", SearchOption.TopDirectoryOnly))

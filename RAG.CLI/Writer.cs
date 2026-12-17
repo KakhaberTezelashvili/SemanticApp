@@ -20,7 +20,26 @@ public class Writer : IngestionChunkWriter<string>
     {
         await foreach (var chunk in chunks.WithCancellation(cancellationToken))
         {
-            var embedding = await _embeddingGenerator.GenerateAsync(chunk.Content, cancellationToken: cancellationToken);
+            // Combine the chunk content with metadata produced by enrichers
+            var chunkText = chunk.Content;
+
+            if (chunk.HasMetadata)
+            {
+                // Append chunk summary
+                if (chunk.Metadata.TryGetValue("summary", out var summary))
+                {
+                    chunkText += $"\nSummary: {summary}";
+                }
+
+                // Append chunk keywords
+                if (chunk.Metadata.TryGetValue("keywords", out var value) && value is IEnumerable<string> keywords)
+                {
+                    chunkText += $"\nKeywords: {string.Join(", ", keywords)}";
+                }
+            }
+
+            // generate embedding from the enriched chunk
+            var embedding = await _embeddingGenerator.GenerateAsync(chunkText, cancellationToken: cancellationToken);
 
             var record = new DocumentChunk
             {
