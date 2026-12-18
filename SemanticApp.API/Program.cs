@@ -4,11 +4,10 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
-using SemanticApp.API.Tools;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var apiKey = builder.Configuration["OpenAI:ApiKey"];
+var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
 var modelName = builder.Configuration["OpenAI:ModelName"];
 
 const string telemetrySourceName = "SemanticApp";
@@ -25,21 +24,9 @@ builder.Services.AddOpenTelemetry()
 
 builder.Services.AddDistributedMemoryCache();
 
-builder.Services.AddChatClient(new OpenAIClient(apiKey).GetChatClient(modelName).AsIChatClient())
-    .ConfigureOptions(options =>
-    {
-        options.Instructions ??= "You are a helpful assistant."; // System prompt
-        options.MaxOutputTokens = 1000; // Limit output tokens
-        options.Temperature = 0.7f;     // Affects randomness of the output. Lower = pragmatic, Higher - creative
-        options.ModelId = modelName;    // Model name. We can override it per request.
-        options.Tools = [TimeTool.CreateGetCurrentTimeTool()]; // Give tools to the model.
-        options.ToolMode = ChatToolMode.RequireAny; // Set tool usage to either, required, optional or disabled.
-    })
-    .UseOpenTelemetry(sourceName: telemetrySourceName, configure: options =>
-    {
-        options.EnableSensitiveData = true;
-    })
-    .UseFunctionInvocation();
+var provider = new OpenAIClient(apiKey);
+var chatClient = provider.GetChatClient(modelName).AsIChatClient();
+builder.Services.AddChatClient(chatClient);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -51,3 +38,5 @@ app.UseSwaggerUI(options => options.SwaggerEndpoint("../openapi/v1.json", "Seman
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }
