@@ -5,30 +5,48 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AITest;
 
+// For simple test configuration, we can use ConfigurationBuilder,
+// but this case we wanted to target configured chatclient from main app.
 public class ChatClientTests : IClassFixture<SemanticAppFixture>
 {
-    // Quality evaluators score responses on a 1-5 scale.
-    private const double MinimumScore = 4;
+    private const double ConfidenceThreshold = 4;
 
     private readonly IChatClient _chatClient;
+    private readonly IChatClient _judgeClient;
 
     public ChatClientTests(SemanticAppFixture fixture)
     {
+        // chatclient to test
         _chatClient = fixture.Services.GetRequiredService<IChatClient>();
+
+        // chatclient to evaluate the response from the model
+        _judgeClient = fixture.Services.GetRequiredKeyedService<IChatClient>("judgeClient");
     }
 
     [Fact]
     public async Task ChatClient_AnswersQuestionRelevantly()
     {
-        var messages = new List<ChatMessage> { new(ChatRole.User, "What is the capital of France?") };
-        ChatResponse response = await _chatClient.GetResponseAsync(messages);
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.User, "What is the capital of France?")
+        };
 
-        EvaluationResult result = await new RelevanceEvaluator().EvaluateAsync(
-            messages, response, new ChatConfiguration(_chatClient));
+        var response = await _chatClient.GetResponseAsync(messages);
 
-        NumericMetric relevance = result.Get<NumericMetric>(RelevanceEvaluator.RelevanceMetricName);
-        Assert.True(relevance.Value >= MinimumScore,
-            $"Relevance score {relevance.Value} is below {MinimumScore}. Response: {response.Text}");
+        // what we want to evaluate
+        var evaluator = new RelevanceEvaluator();
+
+        var result = await evaluator.EvaluateAsync(
+            messages: messages,      // what I asked
+            modelResponse: response, // what model answered
+            chatConfiguration: new ChatConfiguration(_judgeClient)); // judge model
+
+        // contains value - score from 1 to 5
+        // reason - reasoning text
+        // name - what we test
+        var metric = result.Get<NumericMetric>(RelevanceEvaluator.RelevanceMetricName);
+
+        Assert.True(metric.Value >= ConfidenceThreshold);
     }
 
     [Fact]
@@ -38,13 +56,21 @@ public class ChatClientTests : IClassFixture<SemanticAppFixture>
         {
             new(ChatRole.User, "Explain in two sentences what photosynthesis is.")
         };
-        ChatResponse response = await _chatClient.GetResponseAsync(messages);
 
-        EvaluationResult result = await new CoherenceEvaluator().EvaluateAsync(
-            messages, response, new ChatConfiguration(_chatClient));
+        var response = await _chatClient.GetResponseAsync(messages);
 
-        NumericMetric coherence = result.Get<NumericMetric>(CoherenceEvaluator.CoherenceMetricName);
-        Assert.True(coherence.Value >= MinimumScore,
-            $"Coherence score {coherence.Value} is below {MinimumScore}. Response: {response.Text}");
+        var evaluator = new CoherenceEvaluator();
+
+        var result = await evaluator.EvaluateAsync(
+            messages: messages,      // what we asked
+            modelResponse: response, // what model answered
+            chatConfiguration: new ChatConfiguration(_judgeClient)); // judge model
+
+        // value - score from 1 to 5
+        // reason - reasoning text
+        // name - what we test
+        var metric = result.Get<NumericMetric>(CoherenceEvaluator.CoherenceMetricName);
+
+        Assert.True(metric.Value >= ConfidenceThreshold);
     }
 }

@@ -1,13 +1,30 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using OpenAI;
 
 namespace AITest;
 
+// Fixture is used to provide customized application builder to test classes.
+// Simply by overriding ConfigureWebHost method, we can customize all parts of application builder:
+// DI container, configuration, logging, etc.
+
+// NOTE: we can have multiple fixtures for different test classes
+
 public class SemanticAppFixture : WebApplicationFactory<Program>
 {
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    override protected void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((_, config) => config.AddUserSecrets<Program>(optional: true));
+        builder.ConfigureServices(services =>
+        {
+            services.AddKeyedSingleton("judgeClient", (_, _) =>
+            {
+                var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+                var judgeModel = "gpt-4o";
+
+                return new OpenAIClient(apiKey).GetChatClient(judgeModel).AsIChatClient();
+            });
+        });
     }
 }
