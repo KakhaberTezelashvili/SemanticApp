@@ -14,6 +14,8 @@ namespace AITest;
 
 public class SemanticAppFixture : WebApplicationFactory<Program>
 {
+    public IChatClient JudgeClient => Services.GetRequiredKeyedService<IChatClient>("judgeClient");
+
     override protected void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
